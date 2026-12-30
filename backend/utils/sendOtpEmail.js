@@ -23,3 +23,8 @@ export const sendOtpEmail = async (to, otp) => {
     return false;
   }
 };
+
+export const sendEmail = (to, subject, text) =>
+  transporter
+    .sendMail({ from: process.env.EMAIL_USER, to, subject, text })
+    .catch((err) => console.log("Email error", err.message));

@@ -28,6 +28,10 @@ export const register = async (req, res) => {
       return res.status(400).json({ msg: "Please fill all the fields" });
     }
     // if user already exists
+    if (role === "staff" && req.body.staffCode !== process.env.STAFF_SIGNUP_CODE) {
+      return res.status(403).json({ error: "Invalid staff code" });
+    }
+    await User.deleteOne({ email, isVerified: false }); // allow retry
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ msg: "User already exists" });
@@ -103,7 +107,7 @@ export const verifyOtp = async (req, res) => {
       return res.status(400).json({ msg: "User does not exist" });
     }
     if (user.isVerified) {
-      return res.status(400).json({ msg: "User already verified" });
+      /* verified users reach here during password reset */
     }
     if (user.otp !== otp) {
       return res.status(400).json({ msg: "Invalid OTP" });
@@ -111,9 +115,11 @@ export const verifyOtp = async (req, res) => {
     if (user.otpExpires < Date.now()) {
       return res.status(400).json({ msg: "OTP has expired" });
     }
-    user.isVerified = true;
-    user.otp = undefined;
-    user.otpExpires = undefined;
+    if (!user.isVerified) {
+      user.isVerified = true;
+      user.otp = undefined;
+      user.otpExpires = undefined;
+    }
     await user.save();
     res.status(200).json({ msg: "User verified successfully" });
   } catch (err) {
@@ -185,9 +191,10 @@ export const login = async (req, res) => {
     if (!isMatch) {
       return res.status(400).json({ msg: "Invalid credentials" });
     }
+    if (!user.isVerified) return res.status(403).json({ msg: "Email not verified. Sign up again to get a new OTP." });
     //generate JWT token'
     const token = jwt.sign(
-      { id: user._id, role: user.role },
+      { id: user._id, role: user.role, name: user.username },
       process.env.JWT_SECRET,
       {
         expiresIn: "7d",

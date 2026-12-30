@@ -22,12 +22,7 @@ router.post("/login", login);
 router.post("/forgot-password", requestPasswordReset);
 //request password reset
 router.post("/reset-password", resetPassword);
-router.get("/citizen", authorizeRoles("citizen"), (req, res) => {
-  res.status(200).json({ msg: "Citizen route" });
-});
-router.get("/staff", authorizeRoles("staff"), (req, res) => {
-  res.status(200).json({ msg: "Staff route" });
-});
+
 //logout
 router.post("/logout", logout);
 export default router;

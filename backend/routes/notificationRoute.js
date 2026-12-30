@@ -1,14 +1,14 @@
 import express from "express";
-import {
-  createNotification,
-  getNotifications,
-  markAsRead,
-} from "../controllers/notificationController.js";
+import { Notification } from "../models/notification.js";
+import { authenticateUser } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
-
-router.post("/", createNotification); // create
-router.get("/:userId", getNotifications); // fetch all for user
-router.put("/:id/read", markAsRead); // mark as read
-
+router.use(authenticateUser);
+router.get("/", async (req, res) => {
+  res.json(await Notification.find({ userId: req.user.id }).sort({ createdAt: -1 }));
+});
+router.put("/:id/read", async (req, res) => {
+  await Notification.updateOne({ _id: req.params.id, userId: req.user.id }, { isRead: true });
+  res.json({ ok: true });
+});
 export default router;

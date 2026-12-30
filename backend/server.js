@@ -7,8 +7,10 @@ import complaintRoutes from "./routes/complaintRoute.js";
 import contactRoute from "./routes/contactRoute.js";
 import userRoute from "./routes/userRoute.js";
 import notificationRoute from "./routes/notificationRoute.js";
+import "dotenv/config";
 dotenv.config();
 connectdB();
+
 
 const app = express();
 
