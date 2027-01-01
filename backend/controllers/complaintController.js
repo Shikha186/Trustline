@@ -21,6 +21,26 @@ export const createComplaint = async (req, res) => {
       userId: req.user.id,
       message: `Your complaint "${title}" has been submitted. Tracking ID: ${trackingId}`,
     });
+    // alert the staff who handle this category
+    const department = {
+      "Electricity": "electricity",
+      "Water Leakage": "water",
+      "Water Supply": "water",
+      "Road Damage": "road",
+    }[category];
+
+    const staff = await User.find(
+      department
+        ? { role: "staff", $or: [{ department }, { position: "supervisor" }] }
+        : { role: "staff" } // Garbage and others go to all staff
+    );
+
+    await Notification.insertMany(
+      staff.map((s) => ({
+        userId: s._id,
+       message: `New ${category} complaint at ${location}. Tracking ID: ${trackingId}`,
+    }))
+  );
     res.status(201).json({ msg: "Complaint submitted successfully", complaint });
   } catch (err) {
     fail(res, err);

@@ -34,6 +34,7 @@ const Navbar=(props)=> {
       
       <div className="navbar-links">
         <div className="nav-options">
+          <Link to="/" className="nav-option">Home</Link>
           <Link to="/ContactUs" className="nav-option">Contact Us</Link>
           <Link to="/help" className="nav-option">Help</Link>
         </div>
@@ -60,9 +61,10 @@ const Navbar=(props)=> {
                 <Link to="/my-complaints" className="dropdown-link">
                   My Complaints
                 </Link>
-                <button onClick={handleLogout} className="logout-btn">
+                <Link to="/profile" className="dropdown-link">My Profile</Link>
+                {/* <button onClick={handleLogout} className="logout-btn">
                   Logout
-                </button>
+                </button> */}
               </div>
             )}
           </div>

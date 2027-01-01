@@ -10,9 +10,16 @@ import Notify from "./pages/Notify/Notify.jsx";
 import About from "./component/About/About.jsx";
 import ContactUs from "./component/Contact/ContactUs.jsx";
 import StaffDashboard from "./pages/Dashboard/Dashboard.jsx";
-import { useState } from "react";
+import { useContext } from "react";
+import { StoreContext } from "./context/StoreContext.jsx";
+import MyComplaints from "./pages/MyComplaints/MyComplaints.jsx";
+import FAQSection from "./component/FAQ/FAQ.jsx";
+import Footer from "./component/Footer/Footer.jsx";
+import Profile from "./pages/Profile/Profile.jsx";
 const App=()=> {
-  const [showLogin,setShowLogin]=useState(false);
+  const { user } = useContext(StoreContext);
+  const showLogin = !!user;
+  const setShowLogin = () => {};
   return (
     
     
@@ -28,7 +35,12 @@ const App=()=> {
         <Route path="/about" element={<About/>}/>
         <Route path="/ContactUs" element={<ContactUs/>}/>
         <Route path="/Dashboard" element={<StaffDashboard/>}/>
+        <Route path="/my-complaints" element={<MyComplaints/>}/>
+        <Route path="/contact" element={<ContactUs/>}/>
+        <Route path="/help" element={<FAQSection/>}/>
+        <Route path="/profile" element={<Profile/>}/>
       </Routes>
+      <Footer/>
     </div>
  
      

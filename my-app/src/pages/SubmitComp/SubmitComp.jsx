@@ -12,6 +12,7 @@ const SubmitComp = () => {
     description: "",
     category: "",
     location: "",
+    priority: "Low",
   });
   const [trackingId, setTrackingId] = useState(null);
   const navigate=useNavigate();
@@ -30,6 +31,7 @@ const SubmitComp = () => {
       form.append("description", formData.description);
       form.append("category", formData.category);
       form.append("location", formData.location);
+      form.append("priority", formData.priority);
       if (image) {
         form.append("image", image);
       }
@@ -43,19 +45,15 @@ const SubmitComp = () => {
 
       toast.success("Complaint submitted successfully!");
       console.log(res.data);
-      axios.post("http://localhost:5000/api/notifications", {
-        userId: res.data.complaint.submittedBy,
-        message: `Your complaint "${res.data.complaint.title}" has been submitted successfully. Tracking ID: ${res.data.complaint.trackingId}`,})
-
       //storing tracking id
      setTrackingId(res.data.complaint.trackingId);
 
       // Clear form
-      setFormData({ title: "", description: "", category: "", location: "" });
+      setFormData({ title: "", description: "", category: "", location: "", priority: "Low" });
       setImage(null);
     } catch (error) {
       console.error(error);
-      toast.error("Failed to submit complaint!");
+      toast.error(error.response?.data?.msg || "Failed to submit. Are you logged in as a citizen?");
     }
   };
    const handleCopy = () => {
@@ -106,7 +104,7 @@ const SubmitComp = () => {
             <option value="Water Leakage">Water Leakage</option>
             <option value="Water Supply">Water Supply</option>
             <option value="Electricity">Electricity</option>
-            <option value="Others">Others</option>
+            <option value="others">Others</option>
           </select>
         </div>
 
@@ -119,6 +117,13 @@ const SubmitComp = () => {
             rows="2"
             required
           ></textarea>
+        </div>
+
+        <div className="form-group">
+          <label>Priority</label>
+          <select name="priority" value={formData.priority} onChange={handleChange}>
+            <option>Low</option><option>Medium</option><option>High</option>
+          </select>
         </div>
 
         <div className="form-group">

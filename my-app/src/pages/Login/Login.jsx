@@ -7,7 +7,6 @@ import "./Login.css";
 import OtpVerify from "../../component/OtpVerify/OtpVerify";
 
 const Login = ({ setShowLogin }) => {
-  const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "" });
 
   const [forgotPassword, setForgotPassword] = useState(false);
@@ -31,10 +30,8 @@ const Login = ({ setShowLogin }) => {
     }
     try {
       const res = await axios.post("http://localhost:5000/api/auth/login", form);
-      toast.success(res.data.message);
       localStorage.setItem("token", res.data.token);
-      navigate("/"); // redirect after login
-      setShowLogin(true);
+      window.location.assign("/"); // reload so the user profile is fetched
     } catch (err) {
       toast.error(err.response?.data?.msg || "Login failed");
     }
@@ -84,6 +81,7 @@ const Login = ({ setShowLogin }) => {
             <h2 className="login-title">Forgot Password</h2>
             <input
               type="email"
+              name="email"
               placeholder="Enter your email"
               value={form.email}
               onChange={handleChange}

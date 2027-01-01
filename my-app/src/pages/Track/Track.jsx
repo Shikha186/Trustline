@@ -61,8 +61,9 @@ const Track= () => {
           <p><strong>Category:</strong> {complaint.category}</p>
           <p>
             <strong>Status:</strong>{" "}
-            {complaint.status === "resolved" ? " Resolved" : " In Process"}
+            {complaint.status}
           </p>
+          <ul>{complaint.history?.map((h) => <li key={h._id || h.at}>{h.action} ({new Date(h.at).toLocaleString()})</li>)}</ul>
           {complaint.imageUrl && (
             <div className="complaint-image">
               <img src={complaint.imageUrl} alt="Complaint" />

@@ -1,14 +1,14 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import axios from "axios";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "./Signup.css";
 import OtpVerify from "../../component/OtpVerify/OtpVerify";
 
-const Signup = ({ setShowLogin }) => {
-  const navigate = useNavigate();
+const API = "http://localhost:5000/api/auth";
 
+const Signup = () => {
   const [form, setForm] = useState({
     username: "",
     email: "",
@@ -22,11 +22,11 @@ const Signup = ({ setShowLogin }) => {
     state: "",
     pincode: "",
     role: "",
+    staffCode: "",
     department: "",
     position: "",
   });
 
-  // States for OTP verification
   const [otpSent, setOtpSent] = useState(false);
   const [emailForOtp, setEmailForOtp] = useState("");
 
@@ -34,10 +34,12 @@ const Signup = ({ setShowLogin }) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
+  const errorText = (err, fallback) =>
+    err.response?.data?.msg || err.response?.data?.error || fallback;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Basic validations
     if (form.phone.length !== 10) {
       toast.error("Phone number must be 10 digits");
       return;
@@ -52,20 +54,62 @@ const Signup = ({ setShowLogin }) => {
     }
 
     try {
-      const payload = { ...form };
-      if(payload.role === "citizen"){
-        delete payload.department;
-        delete payload.position;
-      }
-      const res = await axios.post("http://localhost:5000/api/auth/register", payload);
-      toast.success(res.data.message || "OTP sent to your email");
+      const res = await axios.post(`${API}/register`, form);
+      toast.success(res.data.msg || "OTP sent to your email");
       setEmailForOtp(form.email);
       setOtpSent(true);
     } catch (err) {
-      console.error("Signup error:", err.response?.data || err.message);
-      toast.error(err.response?.data?.error || "Something went wrong");
+      toast.error(errorText(err, "Something went wrong"));
     }
   };
+
+  const handleVerify = async (otp) => {
+    try {
+      const res = await axios.post(`${API}/verify-otp`, { email: emailForOtp, otp });
+      localStorage.setItem("token", res.data.token);
+      window.location.assign("/"); // reload so you land on Home logged in
+    } catch (err) {
+      toast.error(errorText(err, "OTP verification failed"));
+    }
+  };
+
+  const handleResend = async () => {
+    try {
+      await axios.post(`${API}/resend-otp`, { email: emailForOtp });
+      toast.success("OTP resent successfully!");
+    } catch (err) {
+      toast.error(errorText(err, "Failed to resend OTP"));
+    }
+  };
+
+  // a normal text-style input with its label
+  const field = (name, label, type = "text", required = true) => (
+    <>
+      <label className={required ? "required-field" : ""} htmlFor={name}>{label}</label>
+      <input
+        id={name}
+        type={type}
+        name={name}
+        placeholder={label}
+        value={form[name]}
+        onChange={handleChange}
+        required={required}
+      />
+    </>
+  );
+
+  // a dropdown with its label; options are [value, text] pairs
+  const dropdown = (name, label, options) => (
+    <>
+      <label className="required-field" htmlFor={name}>{label}</label>
+      <select id={name} name={name} value={form[name]} onChange={handleChange} required>
+        <option value="">--Select {label}--</option>
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>{text}</option>
+        ))}
+      </select>
+    </>
+  );
 
   return (
     <div className="signup-container">
@@ -76,176 +120,58 @@ const Signup = ({ setShowLogin }) => {
           <>
             <h2 className="signup-title">Signup</h2>
             <form onSubmit={handleSubmit} className="signup-form">
-              <label className="required-field" htmlFor="username">Username</label>
-              <input
-                type="text"
-                name="username"
-                placeholder="Username"
-                value={form.username}
-                onChange={handleChange}
-                required
-              />
+              {field("username", "Username")}
+              {field("email", "Email", "email")}
+              {field("password", "Password", "password")}
+              {field("confirm_password", "Confirm Password", "password")}
 
-              <label className="required-field" htmlFor="email">Email</label>
-              <input
-                type="email"
-                name="email"
-                placeholder="Email"
-                value={form.email}
-                onChange={handleChange}
-                required
-              />
-
-              <label className="required-field" htmlFor="password">Password</label>
-              <input
-                type="password"
-                name="password"
-                placeholder="Password"
-                value={form.password}
-                onChange={handleChange}
-                required
-              />
-
-              <label className="required-field" htmlFor="confirm_password">Confirm Password</label>
-              <input
-                type="password"
-                name="confirm_password"
-                placeholder="Confirm Password"
-                value={form.confirm_password}
-                onChange={handleChange}
-                required
-              />
-
-              <label className="required-field" htmlFor="role">Role</label>
-              <select name="role" value={form.role} onChange={handleChange} required>
-                <option value="">--Select Role--</option>
-                <option value="citizen">Citizen</option>
-                <option value="staff">Staff</option>
-              </select>
+              {dropdown("role", "Role", [
+                ["citizen", "Citizen"],
+                ["staff", "Staff"],
+              ])}
 
               {form.role === "staff" && (
                 <>
-                  <label className="required-field" htmlFor="department">Department</label>
-                  <select name="department" value={form.department} onChange={handleChange} required>
-                    <option value="">--Select Department--</option>
-                    <option value="electricity">Electricity</option>
-                    <option value="water">Water</option>
-                    <option value="road">Road</option>
-                  </select>
-
-                  <label className="required-field" htmlFor="position">Position</label>
-                  <select name="position" value={form.position} onChange={handleChange} required>
-                    <option value="">--Select Position--</option>
-                    <option value="field staff">Field Staff</option>
-                    <option value="junior engineer">Junior Engineer</option>
-                    <option value="assistant engineer">Assistant Engineer</option>
-                    <option value="supervisor">Supervisor</option>
-                  </select>
+                  {field("staffCode", "Staff Signup Code", "password")}
+                  {dropdown("department", "Department", [
+                    ["electricity", "Electricity"],
+                    ["water", "Water"],
+                    ["road", "Road"],
+                  ])}
+                  {dropdown("position", "Position", [
+                    ["field staff", "Field Staff"],
+                    ["junior engineer", "Junior Engineer"],
+                    ["assistant engineer", "Assistant Engineer"],
+                    ["supervisor", "Supervisor"],
+                  ])}
                 </>
               )}
 
-              <label className="required-field" htmlFor="phone">Phone No.</label>
-              <input
-                type="text"
-                name="phone"
-                placeholder="Phone Number"
-                value={form.phone}
-                onChange={handleChange}
-                required
-              />
-
-              <label className="required-field" htmlFor="gender">Gender</label>
-              <select name="gender" value={form.gender} onChange={handleChange} required>
-                <option value="">--Select Gender--</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-
-              <label className="required-field" htmlFor="address1">Address</label>
-              <input
-                type="text"
-                name="address1"
-                placeholder="Address Line 1"
-                value={form.address1}
-                onChange={handleChange}
-                required
-              />
-              <input
-                type="text"
-                name="address2"
-                placeholder="Address Line 2 (Optional)"
-                value={form.address2}
-                onChange={handleChange}
-              />
-
-              <label className="required-field" htmlFor="city">City</label>
-              <input
-                type="text"
-                name="city"
-                placeholder="City"
-                value={form.city}
-                onChange={handleChange}
-                required
-              />
-
-              <label className="required-field" htmlFor="state">State</label>
-              <input
-                type="text"
-                name="state"
-                placeholder="State"
-                value={form.state}
-                onChange={handleChange}
-                required
-              />
-
-              <label className="required-field" htmlFor="pincode">Pincode</label>
-              <input
-                type="text"
-                name="pincode"
-                placeholder="Pincode"
-                value={form.pincode}
-                onChange={handleChange}
-                required
-              />
+              {field("phone", "Phone No.")}
+              {dropdown("gender", "Gender", [
+                ["Male", "Male"],
+                ["Female", "Female"],
+                ["Other", "Other"],
+              ])}
+              {field("address1", "Address Line 1")}
+              {field("address2", "Address Line 2 (Optional)", "text", false)}
+              {field("city", "City")}
+              {field("state", "State")}
+              {field("pincode", "Pincode")}
 
               <button type="submit" className="signup-button">Signup</button>
 
               <p className="switch">
-                Already registered? <Link to="/Login">Login here</Link>
+                Already registered? <Link to="/login">Login here</Link>
               </p>
             </form>
           </>
         ) : (
           <OtpVerify
             email={emailForOtp}
-            onVerify={async (enteredOtp) => {
-              try {
-                await axios.post("http://localhost:5000/api/auth/verify-otp", {
-                  email: emailForOtp,
-                  otp: enteredOtp,
-                });
-                toast.success("Registered successfully!");
-                setShowLogin(true);
-                navigate("/");
-              } catch (err) {
-                toast.error(err.response?.data?.error || "OTP verification failed");
-              }
-            }}
-            onResend={async () => {
-              try {
-                await axios.post("http://localhost:5000/api/auth/resend-otp", {
-                  email: emailForOtp,
-                });
-                toast.success("OTP resent successfully!");
-              } catch (err) {
-                toast.error(err.response?.data?.error || "Failed to resend OTP");
-              }
-            }}
-            onBack={() => {
-              setOtpSent(false);
-              navigate("/signup");
-            }}
+            onVerify={handleVerify}
+            onResend={handleResend}
+            onBack={() => setOtpSent(false)}
           />
         )}
       </div>

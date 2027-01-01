@@ -59,8 +59,8 @@ export const register = async (req, res) => {
       otp,
       otpExpires,
       isVerified: false,
-      department,
-      position,
+      department: role === "staff" ? department : undefined,
+      position: role === "staff" ? position : undefined,
       role,
     });
 
@@ -115,15 +115,21 @@ export const verifyOtp = async (req, res) => {
     if (user.otpExpires < Date.now()) {
       return res.status(400).json({ msg: "OTP has expired" });
     }
+    let token;
     if (!user.isVerified) {
       user.isVerified = true;
       user.otp = undefined;
       user.otpExpires = undefined;
+      token = jwt.sign(
+        { id: user._id, role: user.role, name: user.username },
+        process.env.JWT_SECRET,
+        { expiresIn: "7d" }
+      );
     }
     await user.save();
-    res.status(200).json({ msg: "User verified successfully" });
+    res.status(200).json({ msg: "User verified successfully", token });
   } catch (err) {
-    console.log("error in otp verification", err);
+    console.log("error in verify otp", err);
     res.status(500).json({ error: err.message });
   }
 };

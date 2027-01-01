@@ -1,229 +1,97 @@
-import React, { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { StoreContext } from "../../context/StoreContext";
 import "./Dashboard.css";
 
-const StaffDashboard = () => {
-  // ✅ Directly extract all user info from StoreContext
-  const {
-    username,
-    email,
-    role,
-    department,
-    position,
-    phone,
-    loading,
-    user,
-  } = useContext(StoreContext);
+const API = "http://localhost:5000/api/complaints";
+const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } });
+const DEPT = { electricity: ["Electricity"], water: ["Water Leakage", "Water Supply"], road: ["Road Damage"] };
+const STATUSES = ["Submitted", "In Progress", "Closed"];
+const CATEGORIES = ["Garbage", "Road Damage", "Water Leakage", "Water Supply", "Electricity", "others"];
 
-  const [complaints, setComplaints] = useState([]);
-  const [filteredComplaints, setFilteredComplaints] = useState([]);
-  const [selectedComplaint, setSelectedComplaint] = useState(null);
-  const [filters, setFilters] = useState({
-    search: "",
-    category: "",
-    priority: "",
-    location: "",
-  });
+export default function StaffDashboard() {
+  const { user, role, department, position, username, loading } = useContext(StoreContext);
+  const [list, setList] = useState([]);
+  const [f, setF] = useState({ search: "", status: "", category: "", priority: "" });
+  const [error, setError] = useState("");
 
-  //  Wait until user data is available
-  useEffect(() => {
-    if (loading) return; // wait until user info is loaded
-    if (role !== "Staff") return; // only fetch for staff
+  const load = () =>
+    axios.get(API, auth()).then((r) => setList(r.data)).catch(() => setError("Could not load complaints"));
+  useEffect(() => { if (role === "staff") load(); }, [role]);
 
-    const fetchComplaints = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        const res = await axios.get("http://localhost:5000/api/complaints", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+  if (loading) return <p>Loading...</p>;
+  if (role !== "staff") return <p>Access denied: staff only.</p>;
 
-        // Filter only complaints assigned to this staff
-        const assigned = res.data.filter(
-          (complaint) => complaint.assignedTo === email
-        );
+  const act = (id, path, body) =>
+    axios.put(`${API}/${id}/${path}`, body, auth()).then(load).catch(() => setError("Update failed"));
 
-        setComplaints(assigned);
-        setFilteredComplaints(assigned);
-      } catch (err) {
-        console.error("Error fetching complaints:", err);
-      }
-    };
+  // own department, plus categories that no department owns
+  const owned = Object.values(DEPT).flat();
+  const mine =
+  position === "supervisor"
+    ? list
+    : list.filter((c) => DEPT[department]?.includes(c.category) || !owned.includes(c.category));
+  const shown = mine.filter(
+    (c) =>
+      ["status", "category", "priority"].every((k) => !f[k] || c[k] === f[k]) &&
+      `${c.trackingId} ${c.title} ${c.description} ${c.location}`.toLowerCase().includes(f.search.toLowerCase())
+  );
 
-    fetchComplaints();
-  }, [loading, email, role]);
-
-  // ✅ Filter complaints dynamically
-  useEffect(() => {
-    const result = complaints.filter(
-      (c) =>
-        c.category.toLowerCase().includes(filters.category.toLowerCase()) &&
-        c.priority.toLowerCase().includes(filters.priority.toLowerCase()) &&
-        c.location.toLowerCase().includes(filters.location.toLowerCase()) &&
-        (c.description.toLowerCase().includes(filters.search.toLowerCase()) ||
-          c.category.toLowerCase().includes(filters.search.toLowerCase()))
-    );
-    setFilteredComplaints(result);
-  }, [filters, complaints]);
-
-  // ✅ Update complaint status
-  const updateStatus = async (id, newStatus) => {
-    const token = localStorage.getItem("token");
-    try {
-      await axios.patch(
-        `http://localhost:5000/api/complaints/${id}/status`,
-        { status: newStatus },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      setComplaints((prev) =>
-        prev.map((c) => (c._id === id ? { ...c, status: newStatus } : c))
-      );
-      alert(`Complaint updated to "${newStatus}"`);
-      setSelectedComplaint(null);
-    } catch (err) {
-      console.error("Error updating status:", err);
-    }
+  const exportCsv = () => {
+    const cols = ["trackingId", "title", "category", "priority", "status", "location", "createdAt"];
+    // the leading quote stops spreadsheets running user text as a formula
+    const cell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const csv = [cols, ...shown.map((c) => cols.map((k) => c[k]))].map((r) => r.map(cell).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "complaints.csv";
+    a.click();
   };
 
-  // ✅ Handle loading or missing user
-  if (loading) return <p>Loading your dashboard...</p>;
-  if (role !== "staff") return <p>Access Denied: Staff Only.</p>;
+  const select = (key, label, options) => (
+    <select value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })}>
+      <option value="">{label}</option>
+      {options.map((o) => <option key={o}>{o}</option>)}
+    </select>
+  );
 
   return (
     <div className="staff-dashboard">
-      {/* ===== STAFF INFO SECTION ===== */}
-      <div className="staff-header">
-        <h1>Welcome, {username || "Staff"} 👋</h1>
-        <p>
-          <strong>Email:</strong> {email || "N/A"} <br />
-          <strong>Department:</strong> {department || "N/A"} <br />
-          <strong>Position:</strong> {position || "N/A"}<br/>
-          <strong>Phone No.:</strong> {phone || "N/A"}
-        </p>
-      </div>
-
-      {/* ===== FILTER SECTION ===== */}
+      <h1>Welcome, {username}</h1>
+      <h3>{department} department ({position})</h3>
+      <p>{STATUSES.map((s) => `${s}: ${mine.filter((c) => c.status === s).length}`).join(" | ")}</p>
+      {error && <p role="alert">{error}</p>}
       <div className="filter-bar">
-        <input
-          type="text"
-          placeholder="Search complaints..."
-          value={filters.search}
-          onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-        />
-
-        <select
-          value={filters.category}
-          onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-        >
-          <option value="">All Categories</option>
-          <option value="Road">Road</option>
-          <option value="Water">Water</option>
-          <option value="Garbage">Garbage</option>
-        </select>
-
-        <select
-          value={filters.priority}
-          onChange={(e) => setFilters({ ...filters, priority: e.target.value })}
-        >
-          <option value="">All Priorities</option>
-          <option value="High">High</option>
-          <option value="Medium">Medium</option>
-          <option value="Low">Low</option>
-        </select>
-
-        <input
-          type="text"
-          placeholder="Filter by location"
-          value={filters.location}
-          onChange={(e) => setFilters({ ...filters, location: e.target.value })}
-        />
+        <input placeholder="Search ID, text, location" value={f.search} onChange={(e) => setF({ ...f, search: e.target.value })} />
+        {select("status", "All statuses", STATUSES)}
+        {select("category", "All categories", CATEGORIES)}
+        {select("priority", "All priorities", ["High", "Medium", "Low"])}
+        <button onClick={exportCsv}>Export CSV</button>
       </div>
-
-      {/* ===== ASSIGNED COMPLAINTS TABLE ===== */}
-      <div className="complaints-list">
-        <h2>Assigned Complaints</h2>
-        {filteredComplaints.length === 0 ? (
-          <p>No complaints assigned to you yet.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Category</th>
-                <th>Priority</th>
-                <th>Location</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredComplaints.map((c) => (
-                <tr key={c._id}>
-                  <td>{c._id.slice(0, 6)}</td>
-                  <td>{c.category}</td>
-                  <td>{c.priority}</td>
-                  <td>{c.location}</td>
-                  <td>{c.status}</td>
-                  <td>
-                    <button
-                      onClick={() => setSelectedComplaint(c)}
-                      className="view-btn"
-                    >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {/* ===== POPUP COMPLAINT DETAILS ===== */}
-      {selectedComplaint && (
-        <div className="complaint-details">
-          <div className="details-box">
-            <h3>Complaint Details</h3>
-            <p><strong>ID:</strong> {selectedComplaint._id}</p>
-            <p><strong>Category:</strong> {selectedComplaint.category}</p>
-            <p><strong>Priority:</strong> {selectedComplaint.priority}</p>
-            <p><strong>Location:</strong> {selectedComplaint.location}</p>
-            <p><strong>Description:</strong> {selectedComplaint.description}</p>
-            <p><strong>Status:</strong> {selectedComplaint.status}</p>
-
-            {selectedComplaint.status === "Pending" && (
-              <button
-                onClick={() =>
-                  updateStatus(selectedComplaint._id, "In Progress")
-                }
-                className="status-btn yellow"
-              >
-                Take Complaint
-              </button>
-            )}
-
-            {selectedComplaint.status === "In Progress" && (
-              <button
-                onClick={() => updateStatus(selectedComplaint._id, "Resolved")}
-                className="status-btn green"
-              >
-                Mark as Resolved
-              </button>
-            )}
-
-            <button
-              onClick={() => setSelectedComplaint(null)}
-              className="close-btn"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
+      <table>
+        <thead>
+          <tr><th>Tracking ID</th><th>Complaint</th><th>Priority</th><th>Assigned</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {shown.map((c) => (
+            <tr key={c._id}>
+              <td>{c.trackingId}</td>
+              <td><b>{c.title}</b><br />{c.description}<br />{c.category}, {c.location}</td>
+              <td>{c.priority}</td>
+              <td>
+                {c.assignedToName || (
+                  <button onClick={() => act(c._id, "assign", { staffId: user._id, staffName: username })}>Take</button>
+                )}
+              </td>
+              <td>
+                <select value={c.status} onChange={(e) => act(c._id, "status", { status: e.target.value })}>
+                  {STATUSES.map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
-};
-
-export default StaffDashboard;
-
+}
